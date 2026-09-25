@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ecos/world/TileMap.hpp"
+
 namespace ecos {
 
 void SoundSystem::subscribe(ISoundListener* listener) {
@@ -17,8 +19,8 @@ void SoundSystem::unsubscribe(ISoundListener* listener) {
 
 void SoundSystem::emit(const SoundEvent& event) {
     for (ISoundListener* listener : m_listeners) {
-        const float perceived =
-            computePerceivedIntensity(event, listener->soundListenerPosition());
+        const float distance = distanceTo(event.position, listener->soundListenerPosition());
+        const float perceived = computeFalloff(event, distance);
         if (perceived > 0.f) {
             listener->onSound(event, perceived);
         }
@@ -29,17 +31,25 @@ void SoundSystem::emit(sf::Vector2f position, float intensity, float radius, Sou
     emit(SoundEvent{position, intensity, radius, type});
 }
 
+float SoundSystem::distanceTo(sf::Vector2f from, sf::Vector2f to) const {
+    if (m_tileMap != nullptr) {
+        return m_tileMap->soundDistance(from, to);
+    }
+    const sf::Vector2f offset = to - from;
+    return std::sqrt(offset.x * offset.x + offset.y * offset.y);
+}
+
+float SoundSystem::computeFalloff(const SoundEvent& event, float distance) {
+    if (event.radius <= 0.f) return 0.f;
+    if (distance >= event.radius) return 0.f;
+    return event.intensity * (1.f - distance / event.radius);
+}
+
 float SoundSystem::computePerceivedIntensity(const SoundEvent& event,
                                               sf::Vector2f listenerPosition) {
-    if (event.radius <= 0.f) return 0.f;
-
     const sf::Vector2f offset = listenerPosition - event.position;
     const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y);
-
-    if (distance >= event.radius) return 0.f;
-
-    const float falloff = 1.f - (distance / event.radius);
-    return event.intensity * falloff;
+    return computeFalloff(event, distance);
 }
 
 }  // namespace ecos

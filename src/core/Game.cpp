@@ -2,16 +2,27 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iostream>
 
 #include "ecos/core/Time.hpp"
 
 namespace ecos {
 
+namespace {
+const char* kMapPath = ECOS_ASSETS_DIR "/maps/test_room.txt";
+}  // namespace
+
 Game::Game()
     : m_window(sf::VideoMode({1280u, 720u}), "Ecos"),
       m_camera(sf::FloatRect({0.f, 0.f}, {1280.f, 720.f})),
-      m_enemy(std::vector<sf::Vector2f>{{300.f, 700.f}, {900.f, 700.f}}) {
+    m_enemy(std::vector<sf::Vector2f>{{300.f, 608.f}, {900.f, 608.f}}) {
     m_window.setFramerateLimit(144);
+
+    if (!m_tileMap.loadFromFile(kMapPath)) {
+        std::cerr << "[Game] No se pudo cargar el mapa: " << kMapPath << '\n';
+    }
+
+    m_soundSystem.setTileMap(&m_tileMap);
     m_soundSystem.subscribe(&m_enemy);
 }
 
@@ -37,7 +48,6 @@ void Game::processEvents() {
         if (event->is<sf::Event::Closed>()) {
             m_window.close();
         }
-
         if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>()) {
             if (keyPressed->code == sf::Keyboard::Key::Escape) {
                 m_window.close();
@@ -58,9 +68,7 @@ void Game::emitEcho() {
 }
 
 void Game::updateFootsteps(float fixedDeltaTime) {
-    if (!m_player.isMoving()) {
-        return;
-    }
+    if (!m_player.isMoving()) return;
 
     m_footstepTimer -= fixedDeltaTime;
     if (m_footstepTimer <= 0.f) {
@@ -72,12 +80,12 @@ void Game::updateFootsteps(float fixedDeltaTime) {
 
 void Game::update(float fixedDeltaTime) {
     m_player.handleInput();
-    m_player.update(fixedDeltaTime, m_worldBounds);
+    m_player.update(fixedDeltaTime, m_tileMap);
 
     m_camera.setCenter(m_player.position());
 
     updateFootsteps(fixedDeltaTime);
-    m_enemy.update(fixedDeltaTime, m_player.position());
+    m_enemy.update(fixedDeltaTime, m_player.position(), m_tileMap);
 
     if (m_echoVisualTimer >= 0.f) {
         m_echoVisualTimer -= fixedDeltaTime;
@@ -86,24 +94,10 @@ void Game::update(float fixedDeltaTime) {
 
 void Game::render() {
     m_window.clear(sf::Color(20, 20, 25));
-
     m_window.setView(m_camera);
 
-    // --- Cuadricula temporal de depuracion (Etapa 4) ---
-    sf::RectangleShape gridLine;
-    gridLine.setFillColor(sf::Color(60, 60, 70));
-    for (float x = 0.f; x <= m_worldBounds.size.x; x += 100.f) {
-        gridLine.setSize({2.f, m_worldBounds.size.y});
-        gridLine.setPosition({x, 0.f});
-        m_window.draw(gridLine);
-    }
-    for (float y = 0.f; y <= m_worldBounds.size.y; y += 100.f) {
-        gridLine.setSize({m_worldBounds.size.x, 2.f});
-        gridLine.setPosition({0.f, y});
-        m_window.draw(gridLine);
-    }
+    m_tileMap.render(m_window);
 
-    // --- Onda visual del ultimo eco emitido ---
     if (m_echoVisualTimer >= 0.f) {
         const float progress = 1.f - (m_echoVisualTimer / kEchoVisualDuration);
         const float waveRadius = progress * kEchoRadius;

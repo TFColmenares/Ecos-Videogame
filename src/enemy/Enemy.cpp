@@ -5,6 +5,7 @@
 
 #include "ecos/enemy/ChaseState.hpp"
 #include "ecos/enemy/PatrolState.hpp"
+#include "ecos/world/TileMap.hpp"
 
 namespace ecos {
 
@@ -19,21 +20,18 @@ Enemy::Enemy(std::vector<sf::Vector2f> patrolPoints)
     : m_position(patrolPoints.empty() ? sf::Vector2f{0.f, 0.f} : patrolPoints.front()),
       m_patrolPoints(std::move(patrolPoints)),
       m_state(std::make_unique<PatrolState>()) {
-    m_shape.setRadius(18.f);
-    m_shape.setPointCount(3);  // triangulo: distinto al cuadrado del jugador
-    m_shape.setOrigin({18.f, 18.f});
+    m_shape.setRadius(kHalfSize);
+    m_shape.setPointCount(3);
+    m_shape.setOrigin({kHalfSize, kHalfSize});
 }
 
-void Enemy::update(float fixedDeltaTime, sf::Vector2f playerPosition) {
-    // El enemigo "atrapa" al jugador a corta distancia incluso sin
-    // sonido de por medio (representa el contacto directo en la
-    // oscuridad), salvo que ya lo este persiguiendo.
+void Enemy::update(float fixedDeltaTime, sf::Vector2f playerPosition, const TileMap& map) {
     if (!m_state->isChasing() &&
         distanceBetween(m_position, playerPosition) <= kCatchRadius) {
         transitionTo(std::make_unique<ChaseState>());
     }
 
-    if (auto next = m_state->update(*this, fixedDeltaTime, playerPosition)) {
+    if (auto next = m_state->update(*this, fixedDeltaTime, playerPosition, map)) {
         transitionTo(std::move(next));
     }
 }
@@ -58,24 +56,32 @@ void Enemy::transitionTo(std::unique_ptr<EnemyState> nextState) {
     m_state->enter(*this);
 }
 
-bool Enemy::moveToward(sf::Vector2f target, float speed, float fixedDeltaTime) {
+bool Enemy::moveToward(sf::Vector2f target, float speed, float fixedDeltaTime,
+                        const TileMap& map) {
     const sf::Vector2f offset = target - m_position;
     const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y);
 
     if (distance <= kArriveEpsilon) {
-        return true;  // ya llego
+        return true;
     }
 
     const sf::Vector2f direction = offset / distance;
     const float step = speed * fixedDeltaTime;
+    const sf::Vector2f candidate = (step >= distance) ? target : m_position + direction * step;
 
-    if (step >= distance) {
-        m_position = target;
-        return true;
+    const sf::FloatRect candidateBounds(
+        {candidate.x - kHalfSize, candidate.y - kHalfSize},
+        {kHalfSize * 2.f, kHalfSize * 2.f});
+
+    if (map.isRectBlocked(candidateBounds)) {
+        // Sin pathfinding todavia: si el camino directo esta bloqueado
+        // por una pared, el enemigo se detiene en vez de atravesarla.
+        // Se resuelve con A* en la siguiente mejora.
+        return false;
     }
 
-    m_position += direction * step;
-    return false;
+    m_position = candidate;
+    return (step >= distance);
 }
 
 sf::Vector2f Enemy::patrolPoint(std::size_t index) const {

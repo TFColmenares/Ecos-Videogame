@@ -11,7 +11,8 @@ void SearchState::enter(Enemy& /*enemy*/) {
 }
 
 std::unique_ptr<EnemyState> SearchState::update(Enemy& /*enemy*/, float fixedDeltaTime,
-                                                 sf::Vector2f /*playerPosition*/) {
+                                                 sf::Vector2f /*playerPosition*/,
+                                                 const TileMap& /*map*/) {
     m_timeRemaining -= fixedDeltaTime;
     if (m_timeRemaining <= 0.f) {
         return std::make_unique<ReturnState>();

@@ -5,13 +5,13 @@
 #include "ecos/audio/SoundSystem.hpp"
 #include "ecos/enemy/Enemy.hpp"
 #include "ecos/entity/Player.hpp"
+#include "ecos/world/TileMap.hpp"
 
 namespace ecos {
 
 class Game {
 public:
     Game();
-
     void run();
 
 private:
@@ -26,10 +26,9 @@ private:
     sf::Clock        m_clock;
     float            m_accumulator = 0.f;
 
+    TileMap m_tileMap;
     Player m_player;
     sf::View m_camera;
-
-    sf::FloatRect m_worldBounds{{0.f, 0.f}, {1600.f, 900.f}};
 
     SoundSystem m_soundSystem;
     Enemy m_enemy;

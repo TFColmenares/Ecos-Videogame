@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "ecos/world/TileMap.hpp"
+
 namespace ecos {
 
 Player::Player() {
@@ -30,9 +32,6 @@ void Player::handleInput() {
         direction.x += 1.f;
     }
 
-    // Normalizamos para que moverse en diagonal no sea mas rapido
-    // que moverse en linea recta (la suma de dos ejes unitarios mide
-    // sqrt(2), no 1).
     const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y);
     if (length > 0.f) {
         direction /= length;
@@ -42,35 +41,28 @@ void Player::handleInput() {
 }
 
 void Player::resolveAxis(sf::Vector2f& position, float delta, bool isXAxis,
-                          const sf::FloatRect& worldBounds) const {
+                          const TileMap& map) const {
+    sf::Vector2f candidate = position;
     if (isXAxis) {
-        position.x += delta;
+        candidate.x += delta;
     } else {
-        position.y += delta;
+        candidate.y += delta;
     }
 
-    // Choque simple contra los bordes del rectangulo del mundo.
-    // Cuando exista un TileMap real, esta funcion se cambia para
-    // consultar las celdas solidas en vez de un unico rectangulo.
-    const float minX = worldBounds.position.x + kHalfSize;
-    const float maxX = worldBounds.position.x + worldBounds.size.x - kHalfSize;
-    const float minY = worldBounds.position.y + kHalfSize;
-    const float maxY = worldBounds.position.y + worldBounds.size.y - kHalfSize;
+    const sf::FloatRect candidateBounds(
+        {candidate.x - kHalfSize, candidate.y - kHalfSize},
+        {kHalfSize * 2.f, kHalfSize * 2.f});
 
-    if (position.x < minX) position.x = minX;
-    if (position.x > maxX) position.x = maxX;
-    if (position.y < minY) position.y = minY;
-    if (position.y > maxY) position.y = maxY;
+    if (!map.isRectBlocked(candidateBounds)) {
+        position = candidate;
+    }
 }
 
-void Player::update(float fixedDeltaTime, const sf::FloatRect& worldBounds) {
+void Player::update(float fixedDeltaTime, const TileMap& map) {
     const sf::Vector2f velocity = m_inputDirection * kSpeed * fixedDeltaTime;
 
-    // Ejes separados: primero X, luego Y. Asi, si chocas en diagonal
-    // contra una esquina, sigues deslizando por el eje libre en vez
-    // de quedar completamente bloqueado.
-    resolveAxis(m_position, velocity.x, /*isXAxis=*/true, worldBounds);
-    resolveAxis(m_position, velocity.y, /*isXAxis=*/false, worldBounds);
+    resolveAxis(m_position, velocity.x, /*isXAxis=*/true, map);
+    resolveAxis(m_position, velocity.y, /*isXAxis=*/false, map);
 }
 
 void Player::render(sf::RenderWindow& window) const {
