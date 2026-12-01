@@ -20,7 +20,7 @@ public:
     void drawPlayer(sf::Vector2f position) const;
     void drawCreature(sf::Vector2f position, sf::Color stateColor) const;
     void drawKey(sf::Vector2f position) const;
-    void drawSwitch(sf::Vector2f position, bool pressed) const;
+    void drawSwitch(sf::Vector2f position, bool pressed, int id) const;
     void drawEcho(sf::Vector2f origin, float radius, float opacity) const;
 };
 

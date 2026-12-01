@@ -12,6 +12,9 @@ class TileMap;
 
 class Player {
 public:
+    Player() = default;
+    explicit Player(sf::Vector2f spawnPosition) : m_position(spawnPosition) {}
+
     void handleInput();
     void update(float fixedDeltaTime, const TileMap& map);
     void render(const SceneRenderer& renderer) const;

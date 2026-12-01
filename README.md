@@ -22,6 +22,13 @@ del mapa y la cámara ortográfica sigue al jugador.
 - F para recoger la llave o accionar un interruptor.
 - Escape para salir.
 
+## Mapa actual
+
+**Archivo subterráneo** es el nivel que se carga al iniciar. Busca la llave para
+entrar al sector de patrulla. Allí, activa los interruptores I, II y III en orden
+para abrir el paso hacia la salida. Usa los corredores alternos para esquivar a
+la criatura y el eco para atraerla lejos de tu ruta.
+
 ## Pruebas
 
     ctest --test-dir build --output-on-failure

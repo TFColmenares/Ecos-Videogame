@@ -3,32 +3,18 @@
 #include <SFML/Window/VideoMode.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <string>
 
 #include "ecos/core/Time.hpp"
+#include "ecos/world/ArchiveLevel.hpp"
 
 namespace ecos {
 
 namespace {
-std::string resolveMapPath() {
-    const std::array<std::string, 2> candidates = {
-        std::string(ECOS_ASSETS_DIR) + "/maps/test_room.txt",
-        std::string("tests/test_room.txt")};
-
-    for (const std::string& candidate : candidates) {
-        std::ifstream file(candidate);
-        if (file.is_open()) return candidate;
-    }
-
-    return std::string(ECOS_ASSETS_DIR) + "/maps/test_room.txt";
-}
-
 float distanceBetween(sf::Vector2f a, sf::Vector2f b) {
     const sf::Vector2f d = a - b;
     return std::sqrt(d.x * d.x + d.y * d.y);
@@ -36,20 +22,17 @@ float distanceBetween(sf::Vector2f a, sf::Vector2f b) {
 }  // namespace
 
 Game::Game()
-    : m_window(sf::VideoMode({1280u, 720u}), "Ecos", sf::Style::Default,
+    : m_window(sf::VideoMode({1280u, 720u}), L"Ecos - Archivo subterr\u00e1neo", sf::Style::Default,
                sf::State::Windowed, sf::ContextSettings{24, 0, 4}),
-      m_enemy(std::vector<sf::Vector2f>{{300.f, 450.f}, {900.f, 450.f}}),
-      m_switchPuzzle(std::vector<int>{0, 1, 2}, /*targetDoorId=*/'1') {
+      m_tileMap(archive::loadMap()),
+      m_player(archive::tileCenter(archive::kSpawn)),
+      m_enemy(archive::patrolPoints()),
+      m_switchPuzzle(std::vector<int>{0, 1, 2}, archive::kPuzzleDoor) {
     if (!m_window.isOpen() || m_window.getSettings().depthBits == 0) {
         throw std::runtime_error("No se pudo crear una ventana OpenGL con buffer de profundidad.");
     }
     m_window.setFramerateLimit(144);
     m_window.setKeyRepeatEnabled(false);
-
-    const std::string mapPath = resolveMapPath();
-    if (!m_tileMap.loadFromFile(mapPath)) {
-        std::cerr << "[Game] No se pudo cargar el mapa: " << mapPath << '\n';
-    }
 
     m_soundSystem.setTileMap(&m_tileMap);
     m_soundSystem.subscribe(&m_enemy);
@@ -58,14 +41,13 @@ Game::Game()
     // guardan punteros a estos elementos, y un vector que crece sin
     // reserva podria reubicarlos en memoria, invalidando esos punteros.
     m_keys.reserve(1);
-    m_switches.reserve(3);
+    m_switches.reserve(archive::kSwitches.size());
 
-    m_keys.emplace_back(sf::Vector2f{224.f, 160.f}, /*doorId=*/'1');
+    m_keys.emplace_back(archive::tileCenter(archive::kKey), archive::kKeyDoor);
 
-    const std::vector<sf::Vector2f> switchPositions{
-        {416.f, 160.f}, {608.f, 160.f}, {800.f, 160.f}};
-    for (std::size_t i = 0; i < switchPositions.size(); ++i) {
-        m_switches.emplace_back(switchPositions[i], static_cast<int>(i), &m_switchPuzzle);
+    for (std::size_t i = 0; i < archive::kSwitches.size(); ++i) {
+        const auto position = archive::tileCenter(archive::kSwitches[i]);
+        m_switches.emplace_back(position, static_cast<int>(i), &m_switchPuzzle);
     }
     for (Switch& sw : m_switches) {
         m_switchPuzzle.registerSwitch(&sw);

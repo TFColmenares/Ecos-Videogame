@@ -182,10 +182,19 @@ void SceneRenderer::drawKey(sf::Vector2f position) const {
     solid(position + sf::Vector2f{10.f, 4.f}, {4.f, 5.f}, 3.f, 4.f, brass);
 }
 
-void SceneRenderer::drawSwitch(sf::Vector2f position, bool pressed) const {
+void SceneRenderer::drawSwitch(sf::Vector2f position, bool pressed, int id) const {
     const sf::Color signal = pressed ? sf::Color(76, 217, 156) : sf::Color(222, 176, 97);
+    const float buttonHeight = pressed ? 2.f : 5.f;
     solid(position, {27.f, 25.f}, 0.f, 5.f, {102, 115, 124}, 0.9f);
-    solid(position, {16.f, 15.f}, 5.f, pressed ? 2.f : 5.f, signal, 0.83f);
+    solid(position, {16.f, 15.f}, 5.f, buttonHeight, signal, 0.83f);
+
+    // Los trazos I, II y III indican el orden aunque los botones esten separados.
+    if (id < 0 || id > 2) return;
+    for (int mark = 0; mark <= id; ++mark) {
+        const float offset = (mark - id * 0.5f) * 4.f;
+        plate(position + sf::Vector2f{offset, 0.f}, {2.f, 7.f}, 5.1f + buttonHeight,
+              {42, 48, 56});
+    }
 }
 
 void SceneRenderer::drawEcho(sf::Vector2f origin, float radius, float opacity) const {
