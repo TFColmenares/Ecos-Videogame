@@ -1,11 +1,15 @@
 #include "ecos/enemy/Enemy.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
 #include "ecos/enemy/ChaseState.hpp"
 #include "ecos/enemy/PatrolState.hpp"
+#include "ecos/enemy/Pathfinder.hpp"
 #include "ecos/world/TileMap.hpp"
+
+#include "ecos/render/SceneRenderer.hpp"
 
 namespace ecos {
 
@@ -19,11 +23,7 @@ float distanceBetween(sf::Vector2f a, sf::Vector2f b) {
 Enemy::Enemy(std::vector<sf::Vector2f> patrolPoints)
     : m_position(patrolPoints.empty() ? sf::Vector2f{0.f, 0.f} : patrolPoints.front()),
       m_patrolPoints(std::move(patrolPoints)),
-      m_state(std::make_unique<PatrolState>()) {
-    m_shape.setRadius(kHalfSize);
-    m_shape.setPointCount(3);
-    m_shape.setOrigin({kHalfSize, kHalfSize});
-}
+      m_state(std::make_unique<PatrolState>()) {}
 
 void Enemy::update(float fixedDeltaTime, sf::Vector2f playerPosition, const TileMap& map) {
     if (!m_state->isChasing() &&
@@ -36,10 +36,8 @@ void Enemy::update(float fixedDeltaTime, sf::Vector2f playerPosition, const Tile
     }
 }
 
-void Enemy::render(sf::RenderWindow& window) const {
-    m_shape.setPosition(m_position);
-    m_shape.setFillColor(m_state->debugColor());
-    window.draw(m_shape);
+void Enemy::render(const SceneRenderer& renderer) const {
+    renderer.drawCreature(m_position, m_state->debugColor());
 }
 
 void Enemy::onSound(const SoundEvent& event, float perceivedIntensity) {
@@ -54,34 +52,63 @@ void Enemy::transitionTo(std::unique_ptr<EnemyState> nextState) {
     std::cout << "[Enemy] " << m_state->name() << " -> " << nextState->name() << '\n';
     m_state = std::move(nextState);
     m_state->enter(*this);
+
+    // El nuevo estado casi siempre implica un nuevo objetivo de
+    // movimiento: invalidamos la ruta para forzar un recalculo.
+    m_pathComputed = false;
+}
+
+void Enemy::ensurePath(sf::Vector2f target, const TileMap& map) {
+    const bool targetMoved = distanceBetween(target, m_pathTarget) > kRepathThreshold ||
+                             map.worldToTile(target) != map.worldToTile(m_pathTarget);
+    if (m_pathComputed && !targetMoved && m_pathMap == &map &&
+        m_pathMapRevision == map.navigationRevision()) {
+        return;
+    }
+
+    m_pathTarget = target;
+    m_pathMap = &map;
+    m_pathMapRevision = map.navigationRevision();
+    m_pathComputed = true;
+    m_pathIndex = 0;
+    m_path.clear();
+
+    auto path = Pathfinder::findPath(map, m_position, target);
+    m_targetReachable = path.has_value();
+    if (!path) return;
+
+    m_path = std::move(*path);
+    if (!m_path.empty()) {
+        // Centrar al enemigo antes de cruzar a la siguiente celda.
+        const sf::Vector2i start = map.worldToTile(m_position);
+        const sf::Vector2f center{(start.x + 0.5f) * TileMap::kTileSize,
+                                  (start.y + 0.5f) * TileMap::kTileSize};
+        m_path.insert(m_path.begin(), center);
+    }
 }
 
 bool Enemy::moveToward(sf::Vector2f target, float speed, float fixedDeltaTime,
-                        const TileMap& map) {
-    const sf::Vector2f offset = target - m_position;
-    const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y);
+                       const TileMap& map) {
+    ensurePath(target, map);
+    if (!m_targetReachable) return false;
 
-    if (distance <= kArriveEpsilon) {
-        return true;
+    // Una ruta vacia tambien es valida si el objetivo esta en la misma celda.
+    while (m_pathIndex < m_path.size() && m_position == m_path[m_pathIndex]) {
+        ++m_pathIndex;
     }
+    const bool finalSegment = m_pathIndex == m_path.size();
+    const sf::Vector2f waypoint = finalSegment ? target : m_path[m_pathIndex];
+    const sf::Vector2f offset = waypoint - m_position;
+    const float distance = distanceBetween(m_position, waypoint);
+    if (finalSegment && distance <= kArriveEpsilon) return true;
 
-    const sf::Vector2f direction = offset / distance;
-    const float step = speed * fixedDeltaTime;
-    const sf::Vector2f candidate = (step >= distance) ? target : m_position + direction * step;
+    const float step = std::min(speed * fixedDeltaTime, distance);
+    const sf::Vector2f next = step == distance ? waypoint : m_position + offset * (step / distance);
+    const sf::Vector2f halfSize{kHalfSize, kHalfSize};
+    if (map.isRectBlocked({next - halfSize, halfSize * 2.f})) return false;
 
-    const sf::FloatRect candidateBounds(
-        {candidate.x - kHalfSize, candidate.y - kHalfSize},
-        {kHalfSize * 2.f, kHalfSize * 2.f});
-
-    if (map.isRectBlocked(candidateBounds)) {
-        // Sin pathfinding todavia: si el camino directo esta bloqueado
-        // por una pared, el enemigo se detiene en vez de atravesarla.
-        // Se resuelve con A* en la siguiente mejora.
-        return false;
-    }
-
-    m_position = candidate;
-    return (step >= distance);
+    m_position = next;
+    return finalSegment && distance - step <= kArriveEpsilon;
 }
 
 sf::Vector2f Enemy::patrolPoint(std::size_t index) const {

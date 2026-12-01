@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
 include(FetchContent)
+find_package(OpenGL REQUIRED)
 
 set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(SFML
@@ -44,7 +45,7 @@ list(REMOVE_ITEM ECOS_SOURCES "${CMAKE_SOURCE_DIR}/src/main.cpp")
 
 add_library(ecos_lib STATIC ${ECOS_SOURCES})
 target_include_directories(ecos_lib PUBLIC "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(ecos_lib PUBLIC SFML::Graphics SFML::Audio)
+target_link_libraries(ecos_lib PUBLIC SFML::Graphics SFML::Audio PRIVATE OpenGL::GL)
 ecos_enable_warnings(ecos_lib)
 
 # Ruta absoluta a assets/, para cargar mapas y otros recursos sin

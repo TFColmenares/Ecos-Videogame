@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SFML/Graphics.hpp>
+#include <SFML/System/Vector2.hpp>
 #include <memory>
 #include <vector>
 
@@ -9,6 +9,8 @@
 
 namespace ecos {
 
+class SceneRenderer;
+
 class TileMap;
 
 class Enemy : public ISoundListener {
@@ -16,7 +18,7 @@ public:
     explicit Enemy(std::vector<sf::Vector2f> patrolPoints);
 
     void update(float fixedDeltaTime, sf::Vector2f playerPosition, const TileMap& map);
-    void render(sf::RenderWindow& window) const;
+    void render(const SceneRenderer& renderer) const;
 
     sf::Vector2f soundListenerPosition() const override { return m_position; }
     void onSound(const SoundEvent& event, float perceivedIntensity) override;
@@ -25,6 +27,8 @@ public:
     const char* currentStateName() const { return m_state->name(); }
 
     void transitionTo(std::unique_ptr<EnemyState> nextState);
+
+    // Sigue una ruta de A* y devuelve true al llegar al objetivo.
     bool moveToward(sf::Vector2f target, float speed, float fixedDeltaTime, const TileMap& map);
 
     sf::Vector2f patrolPoint(std::size_t index) const;
@@ -42,14 +46,28 @@ public:
     static constexpr float kLoseChaseDistance = 260.f;
     static constexpr float kSearchDuration = 4.f;
     static constexpr float kHalfSize = 18.f;
+    // Si el objetivo se movio mas que esto desde el ultimo calculo, se
+    // recalcula la ruta (evita recalcular A* cada frame mientras se
+    // persigue a un jugador que se mueve poco a poco).
+    static constexpr float kRepathThreshold = 24.f;
 
 private:
+    void ensurePath(sf::Vector2f target, const TileMap& map);
+
     sf::Vector2f m_position;
     std::vector<sf::Vector2f> m_patrolPoints;
     std::size_t m_patrolIndex = 0;
 
     std::unique_ptr<EnemyState> m_state;
-    mutable sf::CircleShape m_shape;
+
+    // Estado de la ruta actual, recalculada bajo demanda.
+    std::vector<sf::Vector2f> m_path;
+    std::size_t m_pathIndex = 0;
+    sf::Vector2f m_pathTarget{};
+    const TileMap* m_pathMap = nullptr;
+    std::size_t m_pathMapRevision = 0;
+    bool m_pathComputed = false;
+    bool m_targetReachable = false;
 };
 
 }  // namespace ecos

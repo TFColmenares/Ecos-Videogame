@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "ecos/enemy/Enemy.hpp"
+#include "ecos/enemy/SearchState.hpp"
 #include "ecos/world/TileMap.hpp"
 
 using namespace ecos;
@@ -85,17 +86,75 @@ TEST_CASE("Investigar sin encontrar nada termina en buscar y luego regresar",
     enemy.onSound(event, Enemy::kHearingThreshold + 5.f);
     REQUIRE(std::string(enemy.currentStateName()) == "INVESTIGATING");
 
-    const float investigateDistance = 50.f;
-    const int framesToInvestigate =
-        static_cast<int>(investigateDistance / (Enemy::kInvestigateSpeed * dt)) + 5;
-    for (int i = 0; i < framesToInvestigate; ++i) {
-        enemy.update(dt, farPlayer, map);
-    }
+    const auto advanceUntilStateChanges = [&](const std::string& state, int frameLimit) {
+        for (int i = 0; i < frameLimit && enemy.currentStateName() == state; ++i) {
+            enemy.update(dt, farPlayer, map);
+        }
+    };
+
+    advanceUntilStateChanges("INVESTIGATING", 60);
     REQUIRE(std::string(enemy.currentStateName()) == "SEARCHING");
 
-    const int framesToDepleteSearch = static_cast<int>(Enemy::kSearchDuration / dt) + 2;
-    for (int i = 0; i < framesToDepleteSearch; ++i) {
-        enemy.update(dt, farPlayer, map);
-    }
+    advanceUntilStateChanges("SEARCHING", static_cast<int>(Enemy::kSearchDuration / dt) + 2);
     REQUIRE(std::string(enemy.currentStateName()) == "RETURNING");
+
+    advanceUntilStateChanges("RETURNING", 180);
+    REQUIRE(std::string(enemy.currentStateName()) == "PATROLLING");
+}
+
+TEST_CASE("La fase de busqueda avanza hacia la ultima posicion conocida",
+          "[enemy][fsm]") {
+    Enemy enemy(samplePatrolPoints());
+    const TileMap map = openTestMap();
+    const sf::Vector2f before = enemy.position();
+    const sf::Vector2f target{250.f, 150.f};
+
+    SearchState search(target);
+    search.enter(enemy);
+
+    const float dt = 1.f / 60.f;
+    for (int i = 0; i < 60; ++i) {
+        search.update(enemy, dt, {9000.f, 9000.f}, map);
+    }
+
+    REQUIRE(enemy.position() != before);
+}
+TEST_CASE("El enemigo recalcula su ruta cuando cambia una puerta", "[enemy][door]") {
+    TileMap map;
+    REQUIRE(map.loadFromString("#####\n#.1.#\n#####\n"));
+    const sf::Vector2f start{96.f, 96.f};
+    const sf::Vector2f target{236.f, 96.f};
+    Enemy enemy({start});
+    const float dt = 1.f / 60.f;
+
+    REQUIRE_FALSE(enemy.moveToward(target, Enemy::kPatrolSpeed, dt, map));
+    REQUIRE(enemy.position() == start);
+
+    map.setDoorOpen('1', true);
+    REQUIRE_FALSE(enemy.moveToward(target, Enemy::kPatrolSpeed, dt, map));
+    REQUIRE(enemy.position().x > start.x);
+
+    map.setDoorOpen('1', false);
+    const sf::Vector2f beforeClosing = enemy.position();
+    REQUIRE_FALSE(enemy.moveToward(target, Enemy::kPatrolSpeed, dt, map));
+    REQUIRE(enemy.position() == beforeClosing);
+
+    map.setDoorOpen('1', true);
+    bool arrived = false;
+    for (int i = 0; i < 180 && !arrived; ++i) {
+        arrived = enemy.moveToward(target, Enemy::kPatrolSpeed, dt, map);
+    }
+    REQUIRE(arrived);
+    REQUIRE(enemy.position().x > 230.f);
+}
+
+TEST_CASE("La persecucion alcanza al jugador dentro de una misma celda", "[enemy][fsm]") {
+    const TileMap map = openTestMap();
+    Enemy enemy({{84.f, 96.f}});
+    const sf::Vector2f player{118.f, 96.f};
+    for (int i = 0; i < 30; ++i) {
+        enemy.update(1.f / 60.f, player, map);
+    }
+    REQUIRE(std::string(enemy.currentStateName()) == "CHASING");
+    REQUIRE(enemy.position().x >= player.x - Enemy::kArriveEpsilon);
 }

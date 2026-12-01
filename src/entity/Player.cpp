@@ -1,16 +1,14 @@
 #include "ecos/entity/Player.hpp"
 
+#include <SFML/Window/Keyboard.hpp>
+
 #include <cmath>
 
 #include "ecos/world/TileMap.hpp"
 
-namespace ecos {
+#include "ecos/render/SceneRenderer.hpp"
 
-Player::Player() {
-    m_shape.setSize({kHalfSize * 2.f, kHalfSize * 2.f});
-    m_shape.setOrigin({kHalfSize, kHalfSize});
-    m_shape.setFillColor(sf::Color(80, 180, 220));
-}
+namespace ecos {
 
 void Player::handleInput() {
     sf::Vector2f direction{0.f, 0.f};
@@ -65,9 +63,8 @@ void Player::update(float fixedDeltaTime, const TileMap& map) {
     resolveAxis(m_position, velocity.y, /*isXAxis=*/false, map);
 }
 
-void Player::render(sf::RenderWindow& window) const {
-    m_shape.setPosition(m_position);
-    window.draw(m_shape);
+void Player::render(const SceneRenderer& renderer) const {
+    renderer.drawPlayer(m_position);
 }
 
 }  // namespace ecos
