@@ -19,7 +19,10 @@ void SoundSystem::unsubscribe(ISoundListener* listener) {
 
 void SoundSystem::emit(const SoundEvent& event) {
     for (ISoundListener* listener : m_listeners) {
-        const float distance = distanceTo(event.position, listener->soundListenerPosition());
+        // Una trampa no necesita calcular el recorrido del sonido por el mapa.
+        const float distance = event.type == SoundType::Trap
+                                   ? 0.f
+                                   : distanceTo(event.position, listener->soundListenerPosition());
         const float perceived = computeFalloff(event, distance);
         if (perceived > 0.f) {
             listener->onSound(event, perceived);
@@ -40,6 +43,7 @@ float SoundSystem::distanceTo(sf::Vector2f from, sf::Vector2f to) const {
 }
 
 float SoundSystem::computeFalloff(const SoundEvent& event, float distance) {
+    if (event.type == SoundType::Trap) return event.intensity;
     if (event.radius <= 0.f) return 0.f;
     if (distance >= event.radius) return 0.f;
     return event.intensity * (1.f - distance / event.radius);

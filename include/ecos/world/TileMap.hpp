@@ -1,17 +1,19 @@
 #pragma once
 
-#include <SFML/Graphics.hpp>
+#include <SFML/Graphics/Rect.hpp>
+#include <cstddef>
+#include <limits>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace ecos {
 
-enum class TileType { Floor, Wall };
+class EchoPulse;
+class SceneRenderer;
 
-// Representa el nivel como una cuadricula de celdas cuadradas, cargada
-// desde texto plano ('#' pared, '.' piso). Toda colision (jugador,
-// enemigo) y la propagacion de sonido consultan esta cuadricula, en vez
-// del rectangulo de prueba usado en etapas anteriores.
+enum class TileType { Floor, Wall, Door };
+
 class TileMap {
 public:
     bool loadFromFile(const std::string& path);
@@ -19,31 +21,45 @@ public:
 
     int width() const { return m_width; }
     int height() const { return m_height; }
+    std::size_t navigationRevision() const { return m_navigationRevision; }
     static constexpr float kTileSize = 64.f;
 
     sf::Vector2i worldToTile(sf::Vector2f worldPosition) const;
+
+    // Una celda bloquea (jugador, enemigo, sonido) si es pared, o si es
+    // una puerta que sigue cerrada. Pathfinder y SoundSystem::distance
+    // consultan esta funcion sin saber nada de puertas: una puerta
+    // cerrada simplemente "es pared" para ellos.
     bool isWallAt(int tileX, int tileY) const;
-
-    // True si algun punto del rectangulo (coordenadas de mundo) cae
-    // sobre una celda solida. Base de la colision AABB del jugador y
-    // el enemigo.
     bool isRectBlocked(const sf::FloatRect& rect) const;
-
-    // "Distancia sonora" entre dos puntos: como una linea recta, pero
-    // encareciendo el paso por celdas solidas (kWallSoundPenalty), para
-    // representar que el sonido se atenua al cruzar paredes. Se calcula
-    // con Dijkstra sobre la cuadricula -una variante de BFS con pesos,
-    // necesaria porque cruzar pared no cuesta lo mismo que cruzar aire.
     float soundDistance(sf::Vector2f from, sf::Vector2f to) const;
 
-    void render(sf::RenderWindow& window) const;
+    // Puertas: identificadas por un caracter (su id en el mapa de texto).
+    // Empiezan cerradas por defecto al cargarse.
+    bool isDoorOpen(char id) const;
+    void setDoorOpen(char id, bool open);
+    void setInteriorWall(sf::Vector2i tile, bool wall);
+
+    // Salidas: casillas transitables marcadas con 'X' en el mapa.
+    bool isExitAt(sf::Vector2f worldPosition) const;
+
+    void renderTerrain(const SceneRenderer& renderer) const;
+    void renderEchoGeometry(const SceneRenderer& renderer, const std::vector<EchoPulse>& echoes,
+                            sf::Vector2f viewer = {},
+                            float viewRange = std::numeric_limits<float>::infinity()) const;
 
     static constexpr float kWallSoundPenalty = 3.f;
 
 private:
+    TileType tileTypeAt(int x, int y) const;
+
+    std::size_t m_navigationRevision = 0;
     int m_width = 0;
     int m_height = 0;
     std::vector<TileType> m_tiles;
+    std::vector<char> m_doorIds;               // 0 si la celda no es puerta
+    std::unordered_map<char, bool> m_doorOpen;  // id de puerta -> abierta?
+    std::vector<sf::Vector2i> m_exitTiles;
 };
 
 }  // namespace ecos

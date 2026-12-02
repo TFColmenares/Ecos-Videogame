@@ -28,6 +28,7 @@ public:
     }
 
     virtual bool isChasing() const { return false; }
+    virtual bool isFollowingTrap() const { return false; }
     virtual sf::Color debugColor() const { return sf::Color(150, 150, 150); }
     virtual const char* name() const = 0;
 };

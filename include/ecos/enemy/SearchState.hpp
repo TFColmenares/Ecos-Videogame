@@ -20,6 +20,9 @@ public:
 
 private:
     sf::Vector2f m_lastKnownPosition;
+    sf::Vector2f m_exploreTarget;
+    float m_searchAngle = 0.f;
+    float m_turnDirection = 1.f;
     float m_timeRemaining = 0.f;
 };
 

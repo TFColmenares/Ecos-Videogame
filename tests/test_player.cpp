@@ -1,3 +1,4 @@
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "ecos/entity/Player.hpp"
@@ -52,4 +53,32 @@ TEST_CASE("El jugador permanece dentro de los limites del mapa",
     REQUIRE(pos.x <= mapWidth);
     REQUIRE(pos.y >= 0.f);
     REQUIRE(pos.y <= mapHeight);
+}
+
+TEST_CASE("El jugador corre mas rapido y mantiene la velocidad en diagonal", "[entity][player]") {
+    using ecos::MovementMode;
+    const auto map = smallRoom();
+    const sf::Vector2f spawn{160.f, 160.f};
+    constexpr float dt = 1.f / 60.f;
+    Player player(spawn);
+
+    player.setMovementInput({1.f, 0.f}, MovementMode::Walking);
+    player.update(dt, map);
+    const float walkDistance = (player.position() - spawn).length();
+
+    player = Player(spawn);
+    player.setMovementInput({1.f, 0.f}, MovementMode::Running);
+    player.update(dt, map);
+    const float runDistance = (player.position() - spawn).length();
+    REQUIRE(runDistance > walkDistance);
+
+    player = Player(spawn);
+    player.setMovementInput({1.f, 1.f}, MovementMode::Running);
+    player.update(dt, map);
+    REQUIRE((player.position() - spawn).length() == Catch::Approx(runDistance).margin(0.001f));
+
+    const auto stop = player.position();
+    player.setMovementInput({}, MovementMode::Running);
+    player.update(dt, map);
+    REQUIRE(player.position() == stop);
 }

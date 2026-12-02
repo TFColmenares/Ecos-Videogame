@@ -11,7 +11,7 @@ std::unique_ptr<EnemyState> PatrolState::update(Enemy& enemy, float fixedDeltaTi
     if (enemy.patrolPointCount() == 0) return nullptr;
 
     const sf::Vector2f target = enemy.patrolPoint(enemy.patrolIndex());
-    const bool arrived = enemy.moveToward(target, Enemy::kPatrolSpeed, fixedDeltaTime, map);
+    const bool arrived = enemy.moveToward(target, enemy.behavior().patrolSpeed, fixedDeltaTime, map);
 
     if (arrived) {
         enemy.setPatrolIndex((enemy.patrolIndex() + 1) % enemy.patrolPointCount());
