@@ -2,12 +2,14 @@
 
 #include <SFML/Graphics/Rect.hpp>
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace ecos {
 
+class EchoPulse;
 class SceneRenderer;
 
 enum class TileType { Floor, Wall, Door };
@@ -36,11 +38,15 @@ public:
     // Empiezan cerradas por defecto al cargarse.
     bool isDoorOpen(char id) const;
     void setDoorOpen(char id, bool open);
+    void setInteriorWall(sf::Vector2i tile, bool wall);
 
     // Salidas: casillas transitables marcadas con 'X' en el mapa.
     bool isExitAt(sf::Vector2f worldPosition) const;
 
-    void render(const SceneRenderer& renderer) const;
+    void renderTerrain(const SceneRenderer& renderer) const;
+    void renderEchoGeometry(const SceneRenderer& renderer, const std::vector<EchoPulse>& echoes,
+                            sf::Vector2f viewer = {},
+                            float viewRange = std::numeric_limits<float>::infinity()) const;
 
     static constexpr float kWallSoundPenalty = 3.f;
 

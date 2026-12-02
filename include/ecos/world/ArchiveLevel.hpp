@@ -7,6 +7,7 @@
 
 namespace ecos::archive {
 
+inline constexpr char kMapFile[] = "archivo_subterraneo.txt";
 inline constexpr char kKeyDoor = '1';
 inline constexpr char kPuzzleDoor = '2';
 

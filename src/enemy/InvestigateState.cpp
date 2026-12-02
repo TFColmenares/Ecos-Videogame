@@ -9,7 +9,7 @@ std::unique_ptr<EnemyState> InvestigateState::update(Enemy& enemy, float fixedDe
                                                        sf::Vector2f /*playerPosition*/,
                                                        const TileMap& map) {
     const bool arrived =
-        enemy.moveToward(m_target, Enemy::kInvestigateSpeed, fixedDeltaTime, map);
+        enemy.moveToward(m_target, enemy.behavior().investigateSpeed, fixedDeltaTime, map);
 
     if (arrived) {
         return std::make_unique<SearchState>(m_target);

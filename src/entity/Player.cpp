@@ -30,12 +30,15 @@ void Player::handleInput() {
         direction.x += 1.f;
     }
 
-    const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y);
-    if (length > 0.f) {
-        direction /= length;
-    }
+    const bool running = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) ||
+                         sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
+    setMovementInput(direction, running ? MovementMode::Running : MovementMode::Walking);
+}
 
-    m_inputDirection = direction;
+void Player::setMovementInput(sf::Vector2f direction, MovementMode mode) {
+    const float length = direction.length();
+    m_inputDirection = length > 1.f ? direction / length : direction;
+    m_movementMode = mode;
 }
 
 void Player::resolveAxis(sf::Vector2f& position, float delta, bool isXAxis,
@@ -57,14 +60,21 @@ void Player::resolveAxis(sf::Vector2f& position, float delta, bool isXAxis,
 }
 
 void Player::update(float fixedDeltaTime, const TileMap& map) {
-    const sf::Vector2f velocity = m_inputDirection * kSpeed * fixedDeltaTime;
+    const sf::Vector2f previousPosition = m_position;
+    const float speed = m_movementMode == MovementMode::Running ? kRunSpeed : kWalkSpeed;
+    const sf::Vector2f velocity = m_inputDirection * speed * fixedDeltaTime;
 
     resolveAxis(m_position, velocity.x, /*isXAxis=*/true, map);
     resolveAxis(m_position, velocity.y, /*isXAxis=*/false, map);
+
+    // La orientacion y la zancada siguen el desplazamiento que permite la colision.
+    const auto displacement = m_position - previousPosition;
+    if (displacement != sf::Vector2f{}) m_facing = displacement;
+    m_stepCycle.advance(displacement.length(), m_movementMode);
 }
 
 void Player::render(const SceneRenderer& renderer) const {
-    renderer.drawPlayer(m_position);
+    renderer.drawPlayer(m_position, m_facing, m_stepCycle.pose());
 }
 
 }  // namespace ecos

@@ -18,8 +18,8 @@ sf::Vector2f advanceAroundPoint(sf::Vector2f center, float angle, float radius) 
 }
 }  // namespace
 
-void SearchState::enter(Enemy& /*enemy*/) {
-    m_timeRemaining = Enemy::kSearchDuration;
+void SearchState::enter(Enemy& enemy) {
+    m_timeRemaining = enemy.behavior().searchDuration;
     m_exploreTarget = m_lastKnownPosition;
     m_searchAngle = 0.f;
     m_turnDirection = 1.f;
@@ -36,14 +36,16 @@ std::unique_ptr<EnemyState> SearchState::update(Enemy& enemy, float fixedDeltaTi
             m_turnDirection *= -1.f;
             m_searchAngle = std::copysign(2.6f, m_searchAngle);
         }
-        const float radius = 80.f + 50.f * std::sin(m_searchAngle * 0.7f);
+        const float radius = (80.f + 50.f * std::sin(m_searchAngle * 0.7f)) *
+                             enemy.behavior().searchRadiusScale;
         m_exploreTarget = advanceAroundPoint(m_lastKnownPosition, m_searchAngle, radius);
     }
 
-    enemy.moveToward(m_exploreTarget, Enemy::kInvestigateSpeed, fixedDeltaTime, map);
+    enemy.moveToward(m_exploreTarget, enemy.behavior().investigateSpeed, fixedDeltaTime, map);
 
     if (distanceBetween(enemy.position(), previousPosition) < 0.1f) {
-        m_exploreTarget = advanceAroundPoint(m_lastKnownPosition, m_searchAngle + 1.2f, 90.f);
+        m_exploreTarget = advanceAroundPoint(m_lastKnownPosition, m_searchAngle + 1.2f,
+                                            90.f * enemy.behavior().searchRadiusScale);
         m_searchAngle += 0.7f * m_turnDirection;
     }
 

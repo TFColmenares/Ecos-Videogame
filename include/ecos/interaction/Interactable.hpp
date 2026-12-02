@@ -22,7 +22,7 @@ public:
     // false si ya no tiene sentido interactuar (una llave ya recogida).
     virtual bool isActive() const { return true; }
 
-    virtual void render(const SceneRenderer& renderer) const = 0;
+    virtual void render(const SceneRenderer& renderer, float visibility = 1.f) const = 0;
     virtual void onInteract(Player& player, TileMap& map) = 0;
 };
 

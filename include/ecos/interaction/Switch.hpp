@@ -11,7 +11,7 @@ public:
     Switch(sf::Vector2f position, int id, PuzzleController* controller);
 
     sf::Vector2f position() const override { return m_position; }
-    void render(const SceneRenderer& renderer) const override;
+    void render(const SceneRenderer& renderer, float visibility = 1.f) const override;
     void onInteract(Player& player, TileMap& map) override;
 
     int id() const { return m_id; }

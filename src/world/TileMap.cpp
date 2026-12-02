@@ -8,6 +8,7 @@
 #include <queue>
 #include <sstream>
 
+#include "ecos/render/EchoPulse.hpp"
 #include "ecos/render/SceneRenderer.hpp"
 
 namespace ecos {
@@ -182,24 +183,59 @@ void TileMap::setDoorOpen(char id, bool open) {
     ++m_navigationRevision;
 }
 
+void TileMap::setInteriorWall(sf::Vector2i tile, bool wall) {
+    if (tile.x <= 0 || tile.x >= m_width - 1 || tile.y <= 0 || tile.y >= m_height - 1) return;
+
+    const auto index = static_cast<std::size_t>(tile.y) * m_width + tile.x;
+    const sf::Vector2f center{(tile.x + 0.5f) * kTileSize, (tile.y + 0.5f) * kTileSize};
+    const TileType next = wall ? TileType::Wall : TileType::Floor;
+    if (m_tiles[index] == TileType::Door || m_tiles[index] == next || isExitAt(center)) return;
+
+    m_tiles[index] = next;
+    ++m_navigationRevision;
+}
+
 bool TileMap::isExitAt(sf::Vector2f worldPosition) const {
     const sf::Vector2i tile = worldToTile(worldPosition);
     return std::find(m_exitTiles.begin(), m_exitTiles.end(), tile) != m_exitTiles.end();
 }
 
-void TileMap::render(const SceneRenderer& renderer) const {
+void TileMap::renderTerrain(const SceneRenderer& renderer) const {
     for (int y = 0; y < m_height; ++y) {
         for (int x = 0; x < m_width; ++x) {
             const sf::Vector2f center{(x + 0.5f) * kTileSize, (y + 0.5f) * kTileSize};
-            renderer.drawFloor(center, (x + y) % 2 == 0);
+            const bool alternate = (x + y) % 2 == 0;
+            renderer.drawFloor(center, alternate);
 
-            const TileType type = tileTypeAt(x, y);
-            if (type == TileType::Wall) {
-                renderer.drawWall(center);
-            } else if (type == TileType::Door) {
-                renderer.drawDoor(center, !isWallAt(x, y));
+            if (tileTypeAt(x, y) == TileType::Door && !isWallAt(x, y)) {
+                renderer.drawDoor(center, true, alternate, 1.f);
             } else if (isExitAt(center)) {
                 renderer.drawExit(center);
+            }
+        }
+    }
+}
+
+void TileMap::renderEchoGeometry(const SceneRenderer& renderer, const std::vector<EchoPulse>& echoes,
+                                sf::Vector2f viewer, float viewRange) const {
+    if (echoes.empty()) return;
+
+    for (int y = 0; y < m_height; ++y) {
+        for (int x = 0; x < m_width; ++x) {
+            const TileType type = tileTypeAt(x, y);
+            if (type == TileType::Floor || !isWallAt(x, y)) continue;
+
+            const sf::Vector2f center{(x + 0.5f) * kTileSize, (y + 0.5f) * kTileSize};
+            const float halfTile = kTileSize * 0.5f;
+            if (distanceToTileSquared(viewer, center, halfTile) > viewRange * viewRange) continue;
+            const float visibility = strongestEchoAt(echoes, center, halfTile);
+            if (visibility <= 0.f) continue;
+
+            const bool alternate = (x + y) % 2 == 0;
+            if (type == TileType::Wall) {
+                renderer.drawWall(center, alternate, visibility);
+            } else {
+                renderer.drawDoor(center, false, alternate, visibility);
             }
         }
     }

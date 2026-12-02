@@ -6,7 +6,7 @@
 namespace ecos::archive {
 
 TileMap loadMap() {
-    const std::string path = std::string(ECOS_ASSETS_DIR) + "/maps/archivo_subterraneo.txt";
+    const std::string path = std::string(ECOS_ASSETS_DIR) + "/maps/" + kMapFile;
     TileMap map;
     if (!map.loadFromFile(path)) {
         throw std::runtime_error("No se pudo cargar el mapa: " + path);

@@ -12,8 +12,8 @@ namespace ecos {
 
 Key::Key(sf::Vector2f position, char doorId) : m_position(position), m_doorId(doorId) {}
 
-void Key::render(const SceneRenderer& renderer) const {
-    if (isActive()) renderer.drawKey(m_position);
+void Key::render(const SceneRenderer& renderer, float visibility) const {
+    if (isActive()) renderer.drawKey(m_position, visibility);
 }
 
 void Key::onInteract(Player& player, TileMap& map) {

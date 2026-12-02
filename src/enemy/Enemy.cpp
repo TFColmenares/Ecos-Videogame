@@ -5,6 +5,7 @@
 #include <iostream>
 
 #include "ecos/enemy/ChaseState.hpp"
+#include "ecos/enemy/InvestigateState.hpp"
 #include "ecos/enemy/PatrolState.hpp"
 #include "ecos/enemy/Pathfinder.hpp"
 #include "ecos/world/TileMap.hpp"
@@ -20,28 +21,38 @@ float distanceBetween(sf::Vector2f a, sf::Vector2f b) {
 }
 }  // namespace
 
-Enemy::Enemy(std::vector<sf::Vector2f> patrolPoints)
+Enemy::Enemy(std::vector<sf::Vector2f> patrolPoints, EnemyBehavior behavior)
     : m_position(patrolPoints.empty() ? sf::Vector2f{0.f, 0.f} : patrolPoints.front()),
       m_patrolPoints(std::move(patrolPoints)),
+      m_behavior(behavior),
       m_state(std::make_unique<PatrolState>()) {}
 
 void Enemy::update(float fixedDeltaTime, sf::Vector2f playerPosition, const TileMap& map) {
-    if (!m_state->isChasing() &&
-        distanceBetween(m_position, playerPosition) <= kCatchRadius) {
+    if (!m_state->isChasing() && !m_state->isFollowingTrap() &&
+        distanceBetween(m_position, playerPosition) <= m_behavior.catchRadius) {
         transitionTo(std::make_unique<ChaseState>());
     }
 
+    const auto previous = m_position;
+    const auto mode = movementMode();
     if (auto next = m_state->update(*this, fixedDeltaTime, playerPosition, map)) {
         transitionTo(std::move(next));
     }
+    m_stepCycle.advance((m_position - previous).length(), mode);
 }
 
-void Enemy::render(const SceneRenderer& renderer) const {
-    renderer.drawCreature(m_position, m_state->debugColor());
+void Enemy::render(const SceneRenderer& renderer, float echoVisibility) const {
+    if (echoVisibility > 0.f) {
+        renderer.drawCreature(m_position, m_facing, m_state->debugColor(), echoVisibility, m_stepCycle.pose());
+    }
 }
 
 void Enemy::onSound(const SoundEvent& event, float perceivedIntensity) {
-    if (perceivedIntensity < kHearingThreshold) return;
+    if (event.type == SoundType::Trap) {
+        transitionTo(std::make_unique<InvestigateState>(event.position, /*followingTrap=*/true));
+        return;
+    }
+    if (m_state->isFollowingTrap() || perceivedIntensity < m_behavior.hearingThreshold) return;
 
     if (auto next = m_state->onSound(*this, event, perceivedIntensity)) {
         transitionTo(std::move(next));
@@ -107,7 +118,10 @@ bool Enemy::moveToward(sf::Vector2f target, float speed, float fixedDeltaTime,
     const sf::Vector2f halfSize{kHalfSize, kHalfSize};
     if (map.isRectBlocked({next - halfSize, halfSize * 2.f})) return false;
 
-    m_position = next;
+    if (next != m_position) {
+        m_facing = next - m_position;
+        m_position = next;
+    }
     return finalSegment && distance - step <= kArriveEpsilon;
 }
 
